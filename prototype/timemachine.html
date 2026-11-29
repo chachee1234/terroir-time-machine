@@ -2313,6 +2313,8 @@ function driveLocalCam(a,hc,dt){
   // volcano chapters frame the summit; the ocean era and today frame the whole region
   const focus=SUMMIT_IN?sm(0.05,0.6,a):0;   // the Mount St. Helena block from the dive until the last million years; the whole region today
   let tx=lerp(CXm,0,focus), tz=lerp(CZm,0,focus), dist=lerp(lerp(48,27,t)*kL*0.95, lerp(48,27,t), focus), elev=lerp(0.4,0.34,t),   /* low enough to keep the horizon, and the globe around the block, in view */ ty=Math.max(0.3,hc*VE*0.45*focus), lift=hc*0.4;
+  // Volcano and Caldera (about 3.45 to 2.84 Ma): bring the camera in so the eruption fills about a third of the frame (E4b)
+  dist*=lerp(1,0.4,band(a,3.45,2.84,0.1));
   const L=LOC.cur;
   if(L){ // a chosen place: frame it close, whatever the era
     let hl=0; for(let k=0;k<6;k++) hl+=lUni[k<3?"uWa":"uWb"].value.getComponent(k%3)*H[k][L.i];
