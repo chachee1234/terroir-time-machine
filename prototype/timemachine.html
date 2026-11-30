@@ -892,6 +892,9 @@ const globeMat = new THREE.ShaderMaterial({
     vec3 lc=mix(barren,green,uGreen);
     lc=mix(lc,vec3(0.76,0.62,0.42),uDesert*smoothstep(0.12,0.3,e));
     lc=mix(lc,lc*0.72+vec3(0.08),smoothstep(0.02,0.0,abs(e-0.2))*0.5); // interior ranges
+    // E5a: a faint relief cue from the Earth relief texture, so land is not one flat colour (brightness only; shapes and colours unchanged)
+    float rh=relH(vec2(atan(-n.z,n.x)/6.2831853+0.5, 0.5-asin(clamp(n.y,-1.0,1.0))/3.1415927));
+    lc*=mix(0.93,1.08,smoothstep(0.0,2500.0,max(rh,0.0)));
     vec3 col=mix(ocean,lc,land);
     // deep-time plate colours (as in plate-reconstruction maps): the model's families, or each stylized continent
     vec3 PAL[8]; PAL[0]=vec3(0.88,0.32,0.25); PAL[1]=vec3(0.89,0.82,0.29); PAL[2]=vec3(0.49,0.76,0.35); PAL[3]=vec3(0.94,0.63,0.23);
