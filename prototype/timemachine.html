@@ -882,6 +882,11 @@ const globeMat = new THREE.ShaderMaterial({
     float land=smoothstep(0.0,mix(0.012,0.04,uModel),e);
     vec3 deep=vec3(0.02,0.07,0.18), shallow=vec3(0.06,0.30,0.42);
     vec3 ocean=mix(deep,shallow,smoothstep(-0.14,0.0,e));
+    // E5b1: the Caspian and the Black Sea are lake-coloured, not dark holes, in the stylised map (boxes only; land is untouched)
+    vec2 lla=vec2(degrees(atan(-n.z,n.x)), degrees(asin(clamp(n.y,-1.0,1.0))));
+    float inl=step(46.5,lla.x)*step(lla.x,54.5)*step(36.5,lla.y)*step(lla.y,47.2)
+             +step(27.5,lla.x)*step(lla.x,41.6)*step(41.0,lla.y)*step(lla.y,46.5);
+    ocean=mix(ocean,vec3(0.22,0.38,0.42),clamp(inl,0.0,1.0)*(1.0-uReal)*(1.0-uModel));
     // Ocean toggle: the seafloor shows through the water, shaded by depth (Terrain Tiles bathymetry, public domain)
     float dep=clamp(-e/0.14,0.0,1.0), d0=clamp(dot(n,uSun),0.0,1.0);
     vec3 floorC=mix(vec3(0.36,0.42,0.38),vec3(0.10,0.13,0.18),dep)*(0.25+0.75*d0);
