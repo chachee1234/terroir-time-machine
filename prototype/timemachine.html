@@ -346,6 +346,8 @@ body.pl-open .compass,body.pl-open .legend{display:none}
 </aside>
 <div class="pin" id="pin" hidden><b id="pinT">Mount St. Helena</b><span id="pinS"></span></div>
 <div class="pin" id="spin" hidden><b id="spinT"></b><span id="spinS"></span></div>
+<div class="pin" id="seaC" hidden><b>Caspian Sea</b></div>
+<div class="pin" id="seaB" hidden><b>Black Sea</b></div>
 <div class="toast" id="toast" hidden></div>
 
 <article class="card" id="card" aria-live="polite">
@@ -3321,6 +3323,8 @@ function mbDraw(a,t){
 }
 
 const pin=$("pin"), pv=new THREE.Vector3();
+// E5c: labels for the Caspian and the Black Sea on the stylised globe (unit-sphere points, same lon/lat convention as the globe shader)
+const SEA_LB=[["seaC",50.5,41.5],["seaB",34.5,43.5]].map(([id,lo,la])=>({el:$(id), p:new THREE.Vector3(Math.cos(la*D2R)*Math.cos(lo*D2R), Math.sin(la*D2R), -Math.cos(la*D2R)*Math.sin(lo*D2R)), sv:new THREE.Vector3()}));
 const rose=$("rose"), legend=$("legend"), sbar=$("scalebar");
 const cv0=new THREE.Vector3(), cv1=new THREE.Vector3(), nrm=new THREE.Vector3();
 function screenAngle(p0,dir,cam){ // screen-space heading (deg, clockwise from up) of a world direction at p0
@@ -3414,9 +3418,13 @@ function frame(now){
     pv.copy(marker.position).project(gCam);
     const facing = marker.position.dot(tv.copy(gCam.position).normalize())>0.2;
     pin.hidden=!facing;
+    // E5c: a sea label shows only on the stylised map and while its point faces the camera
+    const seaOn=gUni.uReal.value<0.05 && gUni.uModel.value<0.05, camDir=gCam.position.clone().normalize();
+    SEA_LB.forEach(s=>{ const f=seaOn && s.p.dot(camDir)>0.2; s.el.hidden=!f; if(f){ s.sv.copy(s.p).project(gCam); s.el.style.left=((s.sv.x+1)/2*innerWidth)+"px"; s.el.style.top=((1-s.sv.y)/2*innerHeight-6)+"px"; } });
     $("pinT").textContent = a>700 ? "Laurentia" : a>250 ? "Western edge of Laurentia" : "Future California margin";
     $("pinS").textContent = "ancestral region, not a point";
   } else {
+    SEA_LB.forEach(s=>s.el.hidden=true);
     const F=RGN.fly;
     if(F&&!F.p0&&a<5){ // start the flight once the site basis is the present-day one
       F.p0=lCam.position.clone(); F.t0=lCtl.target.clone(); F.d0=Math.max(1,F.p0.distanceTo(F.t0)); F.dir0=F.p0.clone().sub(F.t0).normalize();

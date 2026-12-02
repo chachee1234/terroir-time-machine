@@ -56,7 +56,7 @@ Engine steps, once (do E1 and E2 first; E3–E6 between regions, whenever a regi
 - [x] E4b. Camera for Volcano and Caldera: the eruption fills about a third of the frame (split 2026-11-29).
 - [x] E5a. Globe land relief. Shade the continents with the relief already in `assets/globe/` so land is not one flat colour (a faint brightness cue; shapes and colours unchanged; split 2026-11-30).
 - [x] E5b. Inland seas, colour part: the Caspian and the Black Sea are lake-coloured on the stylised globe instead of dark holes (split 2026-11-30).
-- [ ] E5c. Inland seas, labels: label the Caspian and the Black Sea on the globe, with a small label that hides when off screen.
+- [x] E5c. Inland seas, labels (done 2026-12-02): label the Caspian and the Black Sea on the globe, with a small label that hides when off screen.
 - [ ] E6. Soil section readability. Draw each layer's sand, silt and clay as a bar beside the column (as the tour summary does) and cut the note under it to two lines, with the rest behind a "More" toggle.
 - [ ] E7 (owner's Mac, skip in cloud runs): at 150 Ma press Plates on the globe and check that the cut-away block is not a plain brown box (seen in software WebGL on 2026-11-10; may be a headless artefact). Check 60 fps with the tour running.
 
