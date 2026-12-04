@@ -160,6 +160,8 @@ html,body{height:100%;margin:0;background:var(--void);color:var(--ink);font:15px
 .note a{color:var(--ink)}
 .toast{position:absolute;z-index:6;left:50%;top:calc(56px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:7px 12px;font-size:13px;pointer-events:none;transition:opacity .4s ease}
 .xsec .foot{padding:4px 12px 8px;font-size:11px;color:var(--muted);line-height:1.35}
+.xsec .foot.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.xsMore{margin:0 0 6px 12px;background:none;border:0;color:var(--ink);font-size:11px;padding:2px 0;cursor:pointer;text-decoration:underline}
 .xsteps{padding:6px 12px 2px;border-top:1px solid var(--line)}
 .xsteps .row{display:flex;align-items:center;gap:6px}
 .xsteps ol{display:flex;flex:1;gap:3px;margin:0;padding:0;list-style:none}
@@ -298,7 +300,8 @@ body.pl-open .compass,body.pl-open .legend{display:none}
   <div id="lgAva"><i style="--c:#ffd27a"></i>AVA boundary</div>
   <div id="lgSat" hidden>Satellite image · <span id="satLb">Sentinel-2</span></div>
   <div id="lgGeo" class="lgGeo" hidden><b>Geologic units · USGS SIM 2956, 1:100,000</b><span id="geoSw"></span></div>
-  <div id="lgSoil" class="lgGeo" hidden><b id="soilLb">Soil series · USDA SSURGO 1:24,000</b><nav id="soilMode" aria-label="Colour the soil map by"><button data-m="series" aria-pressed="true">Series</button><button data-m="texture" aria-pressed="false" title="Texture of the top mineral layer of each map unit's main soil">Texture</button><button data-m="depth" aria-pressed="false" title="Depth to bedrock or another layer roots cannot pass">Depth</button></nav><span id="soilSw"></span></div>
+  <div id="lgSoil" class="lgGeo" hidden><b id="soilLb">Soil series · USDA SSURGO 1:24,000</b><nav id="soilMode" aria-label="Colour the soil map by"><button data-m="series" aria-pressed="true">Series</button><button data-m="texture" aria-pressed="false" title="Texture of the top mineral layer of each map unit's main soil">Texture</button><button data-m="depth" aria-pressed="false" title="Depth to bedrock or another layer roots cannot pass">Depth</button><button data-m="parent" aria-pressed="false" title="The rock or sediment the main soil formed in, as the survey names it">Parent material</button></nav><span id="soilSw"></span></div>
+  <div id="lgStage" class="lgGeo" hidden><b>Illustration · ground by stage</b><span><em style="--c:#444d52">Sea floor</em><em style="--c:#705c46">Scraped-up rock</em><em style="--c:#857f76">Lava and ash</em><em style="--c:#9b9075">River gravel</em></span></div>
   <div id="lgTopo"><i style="--c:#5a3d22;height:1.5px"></i>Contours, 50 m (10 m close up)</div>
 </div>
 <div class="scalebar" id="scalebar" hidden><span id="sbKm">5 km</span><div id="sbar"></div></div>
@@ -319,6 +322,7 @@ body.pl-open .compass,body.pl-open .legend{display:none}
     <div class="xskey" id="xsKey" aria-label="Color key"><div id="xsKeySec"></div><div id="xsKeyMap"></div></div>
   </div>
   <div class="foot" id="xsNote"></div>
+  <button type="button" class="xsMore" id="xsMore" hidden>More</button>
 </aside>
 <aside class="wx" id="wx" hidden aria-label="Weather by day">
   <header><span><b>Weather by day</b> · PRISM 4 km</span><button id="wxX" aria-label="Close weather">×</button></header>
@@ -345,6 +349,8 @@ body.pl-open .compass,body.pl-open .legend{display:none}
 </aside>
 <div class="pin" id="pin" hidden><b id="pinT">Mount St. Helena</b><span id="pinS"></span></div>
 <div class="pin" id="spin" hidden><b id="spinT"></b><span id="spinS"></span></div>
+<div class="pin" id="seaC" hidden><b>Caspian Sea</b></div>
+<div class="pin" id="seaB" hidden><b>Black Sea</b></div>
 <div class="toast" id="toast" hidden></div>
 
 <article class="card" id="card" aria-live="polite">
@@ -881,6 +887,11 @@ const globeMat = new THREE.ShaderMaterial({
     float land=smoothstep(0.0,mix(0.012,0.04,uModel),e);
     vec3 deep=vec3(0.02,0.07,0.18), shallow=vec3(0.06,0.30,0.42);
     vec3 ocean=mix(deep,shallow,smoothstep(-0.14,0.0,e));
+    // E5b1: the Caspian and the Black Sea are lake-coloured, not dark holes, in the stylised map (boxes only; land is untouched)
+    vec2 lla=vec2(degrees(atan(-n.z,n.x)), degrees(asin(clamp(n.y,-1.0,1.0))));
+    float inl=step(46.5,lla.x)*step(lla.x,54.5)*step(36.5,lla.y)*step(lla.y,47.2)
+             +step(27.5,lla.x)*step(lla.x,41.6)*step(41.0,lla.y)*step(lla.y,46.5);
+    ocean=mix(ocean,vec3(0.22,0.38,0.42),clamp(inl,0.0,1.0)*(1.0-uReal)*(1.0-uModel));
     // Ocean toggle: the seafloor shows through the water, shaded by depth (Terrain Tiles bathymetry, public domain)
     float dep=clamp(-e/0.14,0.0,1.0), d0=clamp(dot(n,uSun),0.0,1.0);
     vec3 floorC=mix(vec3(0.36,0.42,0.38),vec3(0.10,0.13,0.18),dep)*(0.25+0.75*d0);
@@ -891,6 +902,9 @@ const globeMat = new THREE.ShaderMaterial({
     vec3 lc=mix(barren,green,uGreen);
     lc=mix(lc,vec3(0.76,0.62,0.42),uDesert*smoothstep(0.12,0.3,e));
     lc=mix(lc,lc*0.72+vec3(0.08),smoothstep(0.02,0.0,abs(e-0.2))*0.5); // interior ranges
+    // E5a: a faint relief cue from the Earth relief texture, so land is not one flat colour (brightness only; shapes and colours unchanged)
+    float rh=relH(vec2(atan(-n.z,n.x)/6.2831853+0.5, 0.5-asin(clamp(n.y,-1.0,1.0))/3.1415927));
+    lc*=mix(0.93,1.08,smoothstep(0.0,2500.0,max(rh,0.0)));
     vec3 col=mix(ocean,lc,land);
     // deep-time plate colours (as in plate-reconstruction maps): the model's families, or each stylized continent
     vec3 PAL[8]; PAL[0]=vec3(0.88,0.32,0.25); PAL[1]=vec3(0.89,0.82,0.29); PAL[2]=vec3(0.49,0.76,0.35); PAL[3]=vec3(0.94,0.63,0.23);
@@ -1388,7 +1402,7 @@ const terrainMat = new THREE.ShaderMaterial({
   uniforms:lUni, extensions:{derivatives:true},
   vertexShader:TERRAIN_VS.replace("attribute float aTop;","attribute float aFlow,aDist; varying float vFlow; varying float vDist;").replace("aTop>0.5","true").replace("vS=aTop;","vS=1.0; vFlow=aFlow; vDist=aDist;"),
   fragmentShader:GLSL_NOISE+FAULT_GLSL+`
-  uniform vec3 uSun,uSunCol,uFog,uWb; uniform float uVE,uVolc,uLava,uAsh,uVines,uGold,uTime,uErode,uTopo;
+  uniform vec3 uSun,uSunCol,uFog,uWa,uWb; uniform float uVE,uVolc,uLava,uAsh,uVines,uGold,uTime,uErode,uTopo;
   uniform sampler2D uDem,uAva,uGeo,uSat,uRiv,uWx,uSoils; uniform float uDemOn,uAvaOn,uGeoOn,uSatOn,uRivOn,uWxOn,uSoilsOn; uniform vec4 uGeoExt,uSatExt,uWxExt,uSoilsExt; uniform vec2 uDemTexel,uDemCell; uniform vec4 uExt,uDemExt,uHole;
   uniform float uSiteOn,uSiteHere,uSiteT,uSiteFront; uniform vec2 uSiteP; uniform vec4 uSiteExt; uniform sampler2D uSiteA; uniform vec3 uSoilC;
   varying vec3 vW; varying float vH; varying float vS; varying float vR; varying float vFlow; varying float vDist;
@@ -1413,6 +1427,11 @@ const terrainMat = new THREE.ShaderMaterial({
     vec3 grass=mix(vec3(0.70,0.58,0.34),vec3(0.58,0.50,0.30),n2);
     vec3 veg=mix(scrub,grass,uGold*smoothstep(0.55,0.35,n1)*smoothstep(0.9,0.3,vH));
     vec3 col=mix(veg,rock,smoothstep(0.16,0.34,slope+n2*0.08));
+    // older stages are coloured by what the ground was (E4a): seafloor, scraped-up rock, lava and ash.
+    // Weights come from localWeights(); the modern stage (uWb.z) keeps its vegetation and gravel below.
+    float wSea=uWa.x, wScr=uWa.y+uWa.z, wAsh=uWb.x+uWb.y, wAnc=wSea+wScr+wAsh;
+    vec3 ancC=(wSea*vec3(0.26,0.29,0.31)+wScr*vec3(0.44,0.36,0.28)+wAsh*vec3(0.52,0.49,0.46))/max(wAnc,1e-4);
+    col=mix(col,ancC*(0.86+0.28*n1)*mix(1.0,0.84,smoothstep(0.12,0.4,slope)),clamp(wAnc,0.0,1.0)*0.92);
     col=mix(col,vec3(0.40,0.37,0.33),smoothstep(0.05,-0.05,vH)); // shoreline sand / sediment
     // vineyards on flat valley floors, today
     if(uVines>0.0){
@@ -1726,22 +1745,28 @@ const SOIL={on:false, ok:false, meta:null, idx:null, W:0, H:0};
    map-unit averages from the survey, not measurements at a spot. */
 const SOIL_TX=[["Clay","#8a4636"],["Clay loam","#b8744a"],["Loam or silt loam","#cdaa62"],["Sandy loam or sand","#e6d79a"],["Rock, marsh or no layer data","#7b7f88"]];
 const SOIL_DP=[["Under 50 cm","#d9c9a3"],["50 to 100 cm","#b08d57"],["100 cm or more","#7a5632"],["No limit listed","#3f2d1c"],["No layer data","#7b7f88"]];
+// Parent material of the main soil: the survey's words for what it formed in (soils.json parent_class, six classes)
+const SOIL_PM=[["Alluvium and colluvium","#d8c07a"],["Loess and eolian sand","#ece2b8"],["Volcanic rock and ash","#9a4a3c"],["Sedimentary rock","#b99a7a"],["Serpentinite and ultramafic rock","#5f8a57"],["Igneous, metamorphic or residual bedrock","#6b6f7a"],["Not recorded","#7b7f88"]];
+const SOIL_PM_KEYS=SOIL_PM.map(q=>q[0].toLowerCase());
 function soilMain(u){ let best=null; (u.components||[]).forEach(c=>{ if((c.horizons||[]).length&&(!best||c.pct>best.pct)) best=c; }); return best; }
 function soilTopLayer(c){ return c ? (c.horizons.find(h=>h.clay_pct!=null&&!/plant material|bedrock/i.test(h.texture||""))||null) : null; }
 function soilTxClass(u){ const h=soilTopLayer(soilMain(u)), t=((h&&h.texture)||"").toLowerCase();
   return !h ? 4 : /clay loam/.test(t) ? 1 : /clay/.test(t) ? 0 : /sand/.test(t) ? 3 : /loam|silt/.test(t) ? 2 : 4; }
+function soilPmClass(u){ const c=soilMain(u), k=SOIL_PM_KEYS.indexOf(String((c&&c.parent_class)||"").toLowerCase()); return k<0 ? SOIL_PM.length-1 : k; }
+function soilClass(mode){ return mode==="texture"?soilTxClass : mode==="parent"?soilPmClass : soilDpClass; }
+function soilPalette(mode){ return mode==="texture"?SOIL_TX : mode==="parent"?SOIL_PM : SOIL_DP; }
 function soilDpClass(u){ const c=soilMain(u); if(!c||!soilTopLayer(c)) return 4; const d=c.restriction&&c.restriction.depth_cm;
   return d==null ? 3 : d<50 ? 0 : d<100 ? 1 : 2; }
 function soilTexture(mode){
   if(SOIL.tex[mode]) return SOIL.tex[mode];
-  const cls=mode==="texture"?soilTxClass:soilDpClass, pal=(mode==="texture"?SOIL_TX:SOIL_DP).map(q=>[1,3,5].map(k=>parseInt(q[1].slice(k,k+2),16)));
+  const cls=soilClass(mode), pal=soilPalette(mode).map(q=>[1,3,5].map(k=>parseInt(q[1].slice(k,k+2),16)));
   const per=SOIL.meta.units.map(u=>pal[cls(u)]), n=SOIL.W*SOIL.H, rgba=new Uint8Array(n*4);
   for(let i=0;i<n;i++){ const v=SOIL.idx[i]; if(!v) continue; const q=per[v-1]; rgba[i*4]=q[0]; rgba[i*4+1]=q[1]; rgba[i*4+2]=q[2]; rgba[i*4+3]=255; }
   const t=new THREE.DataTexture(rgba,SOIL.W,SOIL.H,THREE.RGBAFormat); t.magFilter=t.minFilter=THREE.NearestFilter; t.generateMipmaps=false; t.needsUpdate=true;
   return SOIL.tex[mode]=t;
 }
 // share of the surveyed frame in each class of a mode (map-unit area shares from soils.json)
-function soilShares(mode){ const cls=mode==="texture"?soilTxClass:soilDpClass, out=[0,0,0,0,0]; SOIL.meta.units.forEach(u=>{ out[cls(u)]+=u.area_pct||0; }); return out; }
+function soilShares(mode){ const cls=soilClass(mode), out=new Array(soilPalette(mode).length).fill(0); SOIL.meta.units.forEach(u=>{ out[cls(u)]+=u.area_pct||0; }); return out; }
 function soilLegend(){
   const m=SOIL.meta, at=t=>String(t||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   if(SOIL.mode==="series"){
@@ -1749,13 +1774,13 @@ function soilLegend(){
     $("soilSw").innerHTML=m.series.slice(0,12).map(s=>`<em style="--c:${s.color}" title="${at(s.name)}: ${s.area_pct} % of the surveyed frame">${at(s.name)}</em>`).join("")
       +(m.series.length>12?`<em style="--c:transparent">+${m.series.length-12} more</em>`:"");
   } else {
-    const L=SOIL.mode==="texture"?SOIL_TX:SOIL_DP, sh=soilShares(SOIL.mode);
-    $("soilLb").textContent=(SOIL.mode==="texture"?"Topsoil texture":"Depth to rock or a root-limiting layer")+" · USDA SSURGO 1:24,000, map-unit averages";
+    const L=soilPalette(SOIL.mode), sh=soilShares(SOIL.mode);
+    $("soilLb").textContent=({texture:"Topsoil texture",parent:"Parent material of the main soil",depth:"Depth to rock or a root-limiting layer"})[SOIL.mode]+" · USDA SSURGO 1:24,000, map-unit averages";
     $("soilSw").innerHTML=L.map((q,i)=>sh[i]>=0.05?`<em style="--c:${q[1]}">${q[0]} · ${sh[i].toFixed(sh[i]<10?1:0)} %</em>`:"").join("");
   }
   [...$("soilMode").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===SOIL.mode));
 }
-function soilSetMode(mode){ if(!SOIL.ok||!/^(series|texture|depth)$/.test(mode)) return; SOIL.mode=mode; lUni.uSoils.value=soilTexture(mode); soilLegend(); }
+function soilSetMode(mode){ if(!SOIL.ok||!/^(series|texture|depth|parent)$/.test(mode)) return; SOIL.mode=mode; lUni.uSoils.value=soilTexture(mode); soilLegend(); }
 $("soilMode").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) soilSetMode(b.dataset.m); });
 // the map unit under a scene point (km east, km south of the summit), or null outside the surveys
 function soilAt(x,z){
@@ -2301,6 +2326,8 @@ function driveLocalCam(a,hc,dt){
   // volcano chapters frame the summit; the ocean era and today frame the whole region
   const focus=SUMMIT_IN?sm(0.05,0.6,a):0;   // the Mount St. Helena block from the dive until the last million years; the whole region today
   let tx=lerp(CXm,0,focus), tz=lerp(CZm,0,focus), dist=lerp(lerp(48,27,t)*kL*0.95, lerp(48,27,t), focus), elev=lerp(0.4,0.34,t),   /* low enough to keep the horizon, and the globe around the block, in view */ ty=Math.max(0.3,hc*VE*0.45*focus), lift=hc*0.4;
+  // Volcano and Caldera (about 3.45 to 2.84 Ma): bring the camera in so the eruption fills about a third of the frame (E4b)
+  dist*=lerp(1,0.4,band(a,3.45,2.84,0.1));
   const L=LOC.cur;
   if(L){ // a chosen place: frame it close, whatever the era
     let hl=0; for(let k=0;k<6;k++) hl+=lUni[k<3?"uWa":"uWb"].value.getComponent(k%3)*H[k][L.i];
@@ -2595,8 +2622,11 @@ function drawSoilColumn(g,su,geo,cx,ct,cw,ch){
     const gr=h.gravel_pct||0; if(gr>0){ g.fillStyle="rgba(230,220,200,.75)"; const n=Math.round(gr/100*hh*bw/6);
       for(let k=0;k<n;k++){ const fx=((k*0.618034)%1), fy=((k*0.754877+0.3)%1); g.fillRect(bx+1+fx*(bw-3),y0+1+fy*Math.max(1,hh-3),1.6,1.6); } }
     if(hh<9) return;
-    const tw=cw-bw-22; g.fillStyle=XC.ink; g.font="10px "+font;
+    const tw=cw-bw-22-(h.sand_pct!=null?34:0); g.fillStyle=XC.ink; g.font="10px "+font;
     g.fillText(fitText(g,`${h.top_cm}–${h.bottom_cm} cm ${h.texture||""}`,tw),bx+bw+5,y0+9);
+    // E6: sand, silt and clay of this layer as a bar beside its label (the same colours as the tour summary)
+    if(h.sand_pct!=null&&h.silt_pct!=null&&h.clay_pct!=null){ const tot=(h.sand_pct+h.silt_pct+h.clay_pct)||1; let xx=bx+bw+5+tw+6;
+      [[h.sand_pct,"#e6d79a"],[h.silt_pct,"#b9a37a"],[h.clay_pct,"#8a4636"]].forEach(([v,c])=>{ const w=28*v/tot; g.fillStyle=c; g.fillRect(xx,y0+3,w,5); xx+=w; }); }
     if(hh>=20){ const bits=[h.clay_pct!=null?`clay ${Math.round(h.clay_pct)} %`:"", gr?`gravel ${gr} %`:"", h.pH!=null?`pH ${h.pH}`:"", h.om_pct!=null&&h.om_pct>=1?`OM ${h.om_pct} %`:""].filter(Boolean).join(" · ");
       g.fillStyle=XC.mut; g.font="9px "+font; g.fillText(fitText(g,bits,tw),bx+bw+5,y0+19); } });
   if(rd!=null&&rd<=D){ g.setLineDash([3,2]); g.strokeStyle=XC.ink; g.lineWidth=1; g.beginPath(); g.moveTo(bx-2,Yd(rd)); g.lineTo(bx+bw+4,Yd(rd)); g.stroke(); g.setLineDash([]); }
@@ -2612,14 +2642,23 @@ function soilNote(su,geo){
   const comp=soilMain(su), others=su.components.filter(c=>c!==comp&&c.pct).map(c=>`${c.name} ${Math.round(c.pct)} %`);
   const sv=(SOIL.meta.surveys.find(s=>s.areasymbol===su.survey)||{}), rd=comp&&comp.restriction;
   const awc=comp?comp.horizons.reduce((s,h)=>s+(h.awc||0)*Math.max(0,Math.min(h.bottom_cm,150)-h.top_cm),0):0;
-  return "USDA SSURGO 1:24,000, map unit average, not a pit at this spot. "
+  return "USDA SSURGO 1:24,000, map unit average, not a pit at this spot. Bars beside each layer: sand (pale), silt (tan), clay (red). "
     +`Map unit ${su.musym}, ${su.name} (${sv.name||su.survey}, survey of ${sv.version||"?"})`
     +(comp?`: ${comp.name} ${Math.round(comp.pct)} %${others.length?", with "+others.slice(0,4).join(", ")+(others.length>4?" and others":""):""}. `
+          +(comp.parent_material?`Formed in ${comp.parent_material}${comp.landform?`, on ${comp.landform}`:""}. `:"")
           +`${comp.drainage?comp.drainage+"; ":""}${rd?`${rd.kind.toLowerCase()} at ${rd.depth_cm} cm`:"no restrictive layer within the described depth"}; `
           +(awc>=1?`about ${Math.round(awc)} cm of plant-available water in the top 150 cm`:"no plant-available water recorded")+". Layers drawn at true depth, with the survey's typical values."
          :": no soil layers in the survey.")
     +(geo?` Below the soil: SIM 2956 unit ${geo} (1:100,000; drawn under the deepest layer, not at a measured depth).`:"");
 }
+// E6: the section note shows two lines, and More shows the rest
+(function(){ const n=$("xsNote"), b=$("xsMore");
+  function fit(){ const open=n.classList.contains("open"); n.classList.toggle("clamp",!open);
+    if(open){ b.textContent="Less"; b.hidden=false; return; }
+    b.textContent="More"; b.hidden=!(n.textContent && n.scrollHeight>n.clientHeight+1); }
+  b.addEventListener("click",()=>{ n.classList.toggle("open"); fit(); });
+  try{ new MutationObserver(fit).observe(n,{childList:true,characterData:true,subtree:true}); }catch(e){}
+  fit(); })();
 // click (not drag) on the map: move the section to that point and open the panel
 function groundHit(nx,ny){
   const o=lCam.position.clone(), d=new THREE.Vector3(nx,ny,0.5).unproject(lCam).sub(o).normalize();
@@ -3025,6 +3064,7 @@ function storySoil(on){
     const mix=h&&h.sand_pct!=null ? `<div class="sbar" title="Top mineral layer of ${at(c.name)}: sand ${h.sand_pct} %, silt ${h.silt_pct} %, clay ${h.clay_pct} %">${PSC.map(q=>`<i style="--c:${q[1]};width:${h[q[0]+"_pct"]}%"></i>`).join("")}</div>` : "";
     return `<tr><td>${at(s.name)}</td><td class="n">${s.area_pct} %</td><td class="w">${mix}</td><td class="n">${h?at(h.texture):""}${d!=null?` · ${d} cm to ${/bedrock/i.test(c.restriction.kind||"")?"rock":"a limiting layer"}`:""}</td></tr>`; }).join("");
   el.innerHTML=`<h3>Topsoil texture, share of the surveyed frame</h3>${bar(SOIL_TX,soilShares("texture"))}`
+    +`<h3>Formed in, share of the surveyed frame</h3>${bar(SOIL_PM,soilShares("parent"))}`
     +`<h3>Depth to rock or a root-limiting layer</h3>${bar(SOIL_DP,soilShares("depth"))}`
     +`<h3>Most widespread soils · sand, silt, clay of the top layer</h3><table>${rows}</table>`
     +`<div class="skey">${PSC.map(q=>`<em style="--c:${q[1]}">${q[0]}</em>`).join("")}</div>`
@@ -3297,6 +3337,8 @@ function mbDraw(a,t){
 }
 
 const pin=$("pin"), pv=new THREE.Vector3();
+// E5c: labels for the Caspian and the Black Sea on the stylised globe (unit-sphere points, same lon/lat convention as the globe shader)
+const SEA_LB=[["seaC",50.5,41.5],["seaB",34.5,43.5]].map(([id,lo,la])=>({el:$(id), p:new THREE.Vector3(Math.cos(la*D2R)*Math.cos(lo*D2R), Math.sin(la*D2R), -Math.cos(la*D2R)*Math.sin(lo*D2R)), sv:new THREE.Vector3()}));
 const rose=$("rose"), legend=$("legend"), sbar=$("scalebar");
 const cv0=new THREE.Vector3(), cv1=new THREE.Vector3(), nrm=new THREE.Vector3();
 function screenAngle(p0,dir,cam){ // screen-space heading (deg, clockwise from up) of a world direction at p0
@@ -3390,9 +3432,13 @@ function frame(now){
     pv.copy(marker.position).project(gCam);
     const facing = marker.position.dot(tv.copy(gCam.position).normalize())>0.2;
     pin.hidden=!facing;
+    // E5c: a sea label shows only on the stylised map and while its point faces the camera
+    const seaOn=gUni.uReal.value<0.05 && gUni.uModel.value<0.05, camDir=gCam.position.clone().normalize();
+    SEA_LB.forEach(s=>{ const f=seaOn && s.p.dot(camDir)>0.2; s.el.hidden=!f; if(f){ s.sv.copy(s.p).project(gCam); s.el.style.left=((s.sv.x+1)/2*innerWidth)+"px"; s.el.style.top=((1-s.sv.y)/2*innerHeight-6)+"px"; } });
     $("pinT").textContent = a>700 ? "Laurentia" : a>250 ? "Western edge of Laurentia" : "Future California margin";
     $("pinS").textContent = "ancestral region, not a point";
   } else {
+    SEA_LB.forEach(s=>s.el.hidden=true);
     const F=RGN.fly;
     if(F&&!F.p0&&a<5){ // start the flight once the site basis is the present-day one
       F.p0=lCam.position.clone(); F.t0=lCtl.target.clone(); F.d0=Math.max(1,F.p0.distanceTo(F.t0)); F.dir0=F.p0.clone().sub(F.t0).normalize();
@@ -3458,7 +3504,8 @@ function frame(now){
     const lg=lUni.uGeoOn.value>0.05; $("lgGeo").hidden=!lg; const lsat=lUni.uSatOn.value>0.05; $("lgSat").hidden=!lsat; if(lsat&&SAT.label){ const t=SAT.patchLabel||SAT.label; if($("satLb").textContent!==t) $("satLb").textContent=t; }
     if(lg) geoLegend(LOC.mesh&&GEO.patch?GEO.patch:null);
     const lr=lUni.uRivOn.value>0.05; $("lgRiv").hidden=!lr; const lso=lUni.uSoilsOn.value>0.05; $("lgSoil").hidden=!lso;
-    $("lgFault").hidden=!lf; $("lgStream").hidden=!ls; $("lgTopo").hidden=!lt; legend.style.opacity=(lf||lh||ls||lt||lg||lsat||lr||lso)?1:0;
+    const lst=st.local; $("lgStage").hidden=!lst;
+    $("lgFault").hidden=!lf; $("lgStream").hidden=!ls; $("lgTopo").hidden=!lt; legend.style.opacity=(lf||lh||ls||lt||lg||lsat||lr||lso||lst)?1:0;
     // 5 km scale bar measured at the summit, across the screen
     camR.setFromMatrixColumn(lCam.matrixWorld,0); camR.y=0; camR.normalize();
     cv0.copy(lCtl.target).project(lCam); cv1.copy(lCtl.target).addScaledVector(camR,1).project(lCam);
